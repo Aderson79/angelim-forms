@@ -226,7 +226,7 @@ test("faz uma doação (PIX + entrega física) e gera o resumo", async ({ page }
 
   // Exportar: WhatsApp com o texto pronto
   const wa = await page.getByRole("link", { name: "Enviar no WhatsApp" }).getAttribute("href");
-  expect(wa).toMatch(/^https:\/\/wa\.me\/\?text=/);
+  expect(wa).toMatch(/^https:\/\/api\.whatsapp\.com\/send\?text=/);
   expect(decodeURIComponent(wa!.split("text=")[1])).toContain(protocol);
 
   // Exportar: PDF

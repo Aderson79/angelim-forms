@@ -24,6 +24,10 @@ export type Settings = {
   pix_deadline: string;
   pix_key: string;
   contacts: Contact[];
+  // Modelos das mensagens de WhatsApp (ausentes até a migração rodar).
+  wa_confirmacao?: string;
+  wa_lembrete?: string;
+  wa_agradecimento?: string;
   updated_at: string;
 };
 
@@ -50,6 +54,8 @@ export type Donation = {
   void_reason: string | null;
   created_at: string;
   donation_items: DonationItem[];
+  /** Quando cada mensagem foi enviada ao doador (ausente até a migração rodar). */
+  messages_sent?: Partial<Record<"confirmacao" | "lembrete" | "agradecimento", string>>;
 };
 
 export type AuditEntry = {

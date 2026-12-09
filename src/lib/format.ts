@@ -16,14 +16,85 @@ export function maskPhone(raw: string) {
   return `(${d.slice(0, 2)}) ${d[2]} ${d.slice(3, 7)}-${d.slice(7)}`;
 }
 
+// Direto no api.whatsapp.com: o redirecionamento do wa.me troca os emojis por "�".
 export function whatsappLink(phone: string, text?: string) {
   let d = phone.replace(/\D/g, "");
   if (d.length <= 11) d = `55${d}`;
-  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+  return `https://api.whatsapp.com/send?phone=${d}${text ? `&text=${encodeURIComponent(text)}` : ""}`;
 }
 
 /** Abre o WhatsApp com o texto pronto, para a pessoa escolher o contato (ou a si mesma). */
-export const whatsappShareLink = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+export const whatsappShareLink = (text: string) =>
+  `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`;
+
+// ---------------------------------------------------------------- mensagens de WhatsApp ao doador
+
+export type MessageKind = "confirmacao" | "lembrete" | "agradecimento";
+
+/** Uma mensagem para cada situação da doação. Os textos padrão são iguais aos defaults do banco. */
+export const WA_MESSAGES: Record<
+  MessageKind,
+  { label: string; sent: string; when: string; action: string; required: string[]; default: string }
+> = {
+  confirmacao: {
+    label: "Confirmação",
+    sent: "enviada",
+    when: "Nada recebido ainda: enviar quando a pessoa registra a doação.",
+    action: "Enviar confirmação",
+    required: ["{nome}", "{itens}"],
+    default:
+      "Olá, {nome}! Aqui é da Missão Angelim 🎄\nRecebemos o registro da sua doação para a Ceia de Natal 2026 (protocolo {protocolo}):\n{itens}\n\nAs entregas são até {prazo}, em {local}.\n📌 Sempre que fizer uma entrega (ou enviar um PIX), nos avise por aqui para registrarmos.\n\nObrigado por fazer parte!",
+  },
+  lembrete: {
+    label: "Lembrete",
+    sent: "enviado",
+    when: "Recebido em parte: lembrar o que ainda falta.",
+    action: "Enviar lembrete",
+    required: ["{nome}", "{faltando}"],
+    default:
+      "Olá, {nome}! Aqui é da Missão Angelim 🎄\nJá recebemos parte da sua doação (protocolo {protocolo}), muito obrigado! Ainda falta:\n{faltando}\n\nVocê pode entregar até {prazo}, em {local}.\n📌 Quando fizer a entrega (ou enviar o PIX), nos avise por aqui para registrarmos. Qualquer dúvida, é só responder esta mensagem.",
+  },
+  agradecimento: {
+    label: "Agradecimento",
+    sent: "enviado",
+    when: "Tudo recebido: agradecer e confirmar a entrega.",
+    action: "Enviar agradecimento",
+    required: ["{nome}", "{itens}"],
+    default:
+      "Olá, {nome}! Aqui é da Missão Angelim 🎄\n✅ Confirmamos o recebimento de todos os itens da sua doação (protocolo {protocolo}):\n{itens}\n\nMuito obrigado por fazer parte da Ceia de Natal 2026!",
+  },
+};
+
+/** Qual mensagem cabe agora: depende de quantos itens já foram recebidos. */
+export const messageKind = (total: number, missing: number): MessageKind =>
+  missing === 0 ? "agradecimento" : missing < total ? "lembrete" : "confirmacao";
+
+/** Modelo salvo nas Configurações, ou o padrão enquanto a migração não rodou. */
+export const messageTemplate = (s: Partial<Settings> | null, kind: MessageKind) =>
+  s?.[`wa_${kind}`] ?? WA_MESSAGES[kind].default;
+
+/** Troca {marcador} pelo valor; marcador desconhecido fica visível para o admin notar o erro. */
+export const fillTemplate = (tpl: string, vars: Record<string, string>) =>
+  tpl
+    .replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m)
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+
+/** Mensagem pronta para o doador. items/missing vêm como "Arroz 5kg x1". */
+export function donorMessage(
+  tpl: string,
+  d: { name: string; protocol: number; items: string[]; missing: string[]; deadline: string; place: string },
+) {
+  const list = (l: string[]) => l.map((s) => `• ${s}`).join("\n");
+  return fillTemplate(tpl, {
+    nome: d.name.split(" ")[0],
+    protocolo: protocolLabel(d.protocol),
+    itens: list(d.items),
+    faltando: list(d.missing),
+    prazo: d.deadline,
+    local: d.place,
+  });
+}
 
 export const brl =(n: number) =>
   n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -67,6 +138,7 @@ const ERRORS: Record<string, string> = {
   REASON_REQUIRED: "Informe o motivo.",
   LAST_ITEM: "A doação precisa ter pelo menos um item. Para cancelar tudo, anule a doação.",
   LIMIT_BELOW_COMMITTED: "O limite não pode ser menor que a quantidade já prometida.",
+  INVALID_TEMPLATE: "A mensagem do WhatsApp precisa ter {nome} e {itens}.",
 };
 
 /** Converte "OVER_LIMIT:14" em { code, itemId, message }. */

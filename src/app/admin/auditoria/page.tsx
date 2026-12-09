@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge, LoadState, PageTitle } from "@/components/admin/ui";
-import { dateTime, protocolLabel } from "@/lib/format";
+import { dateTime, type MessageKind, protocolLabel, WA_MESSAGES } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import type { AuditEntry } from "@/lib/types";
 import { useEffect, useMemo, useState } from "react";
@@ -18,6 +18,7 @@ const ACTIONS: Record<string, { label: string; tone: "neutral" | "green" | "wine
   item_criado: { label: "Item criado", tone: "neutral" },
   item_editado: { label: "Item corrigido", tone: "amber" },
   configuracoes_alteradas: { label: "Configurações", tone: "neutral" },
+  mensagem_enviada: { label: "Mensagem enviada", tone: "green" },
 };
 
 type Row = AuditEntry & { donations: { protocol: number; name: string } | null };
@@ -110,6 +111,8 @@ function Details({ action, details: d }: { action: string; details: Record<strin
     switch (action) {
       case "doacao_anulada":
         return `Motivo: ${d.motivo}`;
+      case "mensagem_enviada":
+        return WA_MESSAGES[d.mensagem as MessageKind]?.label ?? String(d.mensagem);
       case "item_recebido":
       case "item_recebimento_desfeito":
         return String(d.item);

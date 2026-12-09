@@ -2,7 +2,8 @@
 
 import { LoadState, PageTitle } from "@/components/admin/ui";
 import { adminRpc } from "@/components/admin/use-admin-data";
-import { dateTime } from "@/lib/format";
+import { WhatsAppTemplates } from "@/components/admin/whatsapp-template";
+import { dateTime, messageTemplate } from "@/lib/format";
 import { createClient } from "@/lib/supabase/client";
 import type { Settings } from "@/lib/types";
 import { useEffect, useState } from "react";
@@ -58,6 +59,11 @@ function SettingsForm({
   const [s, setS] = useState(initial);
   const [closesAt, setClosesAt] = useState(toLocalInput(initial.closes_at));
   const [pending, setPending] = useState(false);
+  const wa = {
+    confirmacao: messageTemplate(s, "confirmacao"),
+    lembrete: messageTemplate(s, "lembrete"),
+    agradecimento: messageTemplate(s, "agradecimento"),
+  };
 
   const text = (key: keyof Settings, label: string) => (
     <label className="block">
@@ -85,6 +91,9 @@ function SettingsForm({
         pix_deadline: s.pix_deadline,
         pix_key: s.pix_key,
         contacts: s.contacts.filter((c) => c.name.trim() && c.phone.trim()),
+        wa_confirmacao: wa.confirmacao,
+        wa_lembrete: wa.lembrete,
+        wa_agradecimento: wa.agradecimento,
       },
     });
     setPending(false);
@@ -197,6 +206,13 @@ function SettingsForm({
           + Adicionar contato
         </button>
       </section>
+
+      <WhatsAppTemplates
+        values={wa}
+        onChange={(kind, v) => setS({ ...s, [`wa_${kind}`]: v })}
+        deadline={s.delivery_deadline}
+        place={s.delivery_place}
+      />
 
       <div className="flex items-center justify-end gap-4">
         {msg && <span className="text-sm font-medium text-amber">{msg}</span>}
