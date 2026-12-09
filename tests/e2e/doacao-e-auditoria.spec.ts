@@ -483,7 +483,7 @@ test.describe("painel administrativo", () => {
     await page.getByLabel("Buscar doações").fill(TAG);
     await expect(page.getByText(/\d+ de \d+ doações/)).toBeVisible();
 
-    const anular = page.getByRole("button", { name: "Anular", exact: true });
+    const anular = page.locator("li.ficha").getByRole("button", { name: "Anular doação" });
     while ((await anular.count()) > 0) {
       const before = await anular.count();
       await anular.first().click();

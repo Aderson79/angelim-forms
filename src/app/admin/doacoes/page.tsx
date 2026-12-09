@@ -19,10 +19,12 @@ import {
 import { donationPdfFile, downloadDonationPdf, type DonationSummary } from "@/lib/donation-pdf";
 import { createClient } from "@/lib/supabase/client";
 import type { CatalogItem, Donation, Settings } from "@/lib/types";
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 
 type StatusFilter = "ativa" | "anulada" | "todas";
 type ReceiptFilter = "todos" | "pendente" | "recebido";
+type SortOrder = "recentes" | "antigas" | "nome";
 
 /** Acompanhamento: o que falta receber, qual mensagem cabe agora e se ela já foi enviada. */
 function followUp(d: Donation) {
@@ -40,6 +42,13 @@ export default function DonationsPage() {
   const [itemId, setItemId] = useState<number | "">("");
   const [onlyDup, setOnlyDup] = useState(false);
   const [onlyDue, setOnlyDue] = useState(false);
+  const [sort, setSort] = useState<SortOrder>("recentes");
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 600);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   const [editing, setEditing] = useState<Donation | null>(null);
   const [voiding, setVoiding] = useState<Donation | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -62,7 +71,7 @@ export default function DonationsPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const qDigits = q.replace(/\D/g, "");
-    return donations.filter((d) => {
+    const list = donations.filter((d) => {
       if (status !== "todas" && d.status !== status) return false;
       if (itemId !== "" && !d.donation_items.some((di) => di.item_id === itemId)) return false;
       const allReceived = d.donation_items.every((di) => di.received);
@@ -78,7 +87,11 @@ export default function DonationsPage() {
         (qDigits !== "" && d.protocol === Number(qDigits))
       );
     });
-  }, [donations, search, status, itemId, receipt, onlyDup, onlyDue, isDup]);
+    // A lista já vem do mais recente (maior protocolo) para o mais antigo.
+    if (sort === "antigas") list.reverse();
+    if (sort === "nome") list.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    return list;
+  }, [donations, search, status, itemId, receipt, onlyDup, onlyDue, isDup, sort]);
   const dueCount = useMemo(() => donations.filter((d) => followUp(d).due).length, [donations]);
 
   async function run(fn: string, args: Record<string, unknown>, ok: string) {
@@ -127,45 +140,79 @@ export default function DonationsPage() {
         </button>
       </PageTitle>
 
-      <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1.4fr_auto_auto] lg:items-center">
-        <input
-          aria-label="Buscar doações"
-          className="field py-2"
-          placeholder="Buscar por nome, telefone, e-mail ou protocolo"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <select aria-label="Status" className="field py-2" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
-          <option value="ativa">Ativas</option>
-          <option value="anulada">Anuladas</option>
-          <option value="todas">Todas</option>
-        </select>
-        <select aria-label="Recebimento" className="field py-2" value={receipt} onChange={(e) => setReceipt(e.target.value as ReceiptFilter)}>
-          <option value="todos">Qualquer recebimento</option>
-          <option value="pendente">Com pendências</option>
-          <option value="recebido">Tudo recebido</option>
-        </select>
-        <select
-          aria-label="Item"
-          className="field py-2"
-          value={itemId}
-          onChange={(e) => setItemId(e.target.value ? Number(e.target.value) : "")}
-        >
-          <option value="">Todos os itens</option>
-          {catalog.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium">
-          <input type="checkbox" checked={onlyDup} onChange={(e) => setOnlyDup(e.target.checked)} />
-          Possíveis duplicados
-        </label>
-        <label className="flex items-center gap-2 whitespace-nowrap text-sm font-medium">
-          <input type="checkbox" checked={onlyDue} onChange={(e) => setOnlyDue(e.target.checked)} />
-          Mensagem pendente
-        </label>
+      {/* Filtros: um cartão só, que fica flutuando no topo ao rolar (no computador). */}
+      <div className="card-natal z-20 mb-6 p-3 lg:sticky lg:top-3">
+        <div className="flex flex-wrap gap-2">
+          <input
+            aria-label="Buscar doações"
+            className="field min-w-60 flex-[3_1_16rem] py-2"
+            placeholder="Nome, telefone, e-mail ou protocolo"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select aria-label="Status" className={FILTER} value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)}>
+            <option value="ativa">Ativas</option>
+            <option value="anulada">Anuladas</option>
+            <option value="todas">Todas</option>
+          </select>
+          <select aria-label="Recebimento" className={FILTER} value={receipt} onChange={(e) => setReceipt(e.target.value as ReceiptFilter)}>
+            <option value="todos">Qualquer recebimento</option>
+            <option value="pendente">Com pendências</option>
+            <option value="recebido">Tudo recebido</option>
+          </select>
+          <select
+            aria-label="Item"
+            className={FILTER}
+            value={itemId}
+            onChange={(e) => setItemId(e.target.value ? Number(e.target.value) : "")}
+          >
+            <option value="">Todos os itens</option>
+            {catalog.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-line pt-3 text-sm">
+          <p className="text-muted">
+            {loaded && !error && (
+              <>
+                <b className="text-ink">{filtered.length}</b> de {donations.length} doações
+                {dueCount > 0 && (
+                  <>
+                    {" · "}
+                    <button
+                      type="button"
+                      className="font-semibold text-amber underline-offset-2 hover:underline"
+                      onClick={() => setOnlyDue(true)}
+                    >
+                      {dueCount} com mensagem pendente
+                    </button>
+                  </>
+                )}
+              </>
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 font-medium">
+            <label className="flex items-center gap-2 whitespace-nowrap">
+              <input type="checkbox" checked={onlyDup} onChange={(e) => setOnlyDup(e.target.checked)} />
+              Possíveis duplicados
+            </label>
+            <label className="flex items-center gap-2 whitespace-nowrap">
+              <input type="checkbox" checked={onlyDue} onChange={(e) => setOnlyDue(e.target.checked)} />
+              Mensagem pendente
+            </label>
+            <label className="flex items-center gap-2 whitespace-nowrap">
+              Ordenar por
+              <select className="field w-auto py-1.5 text-sm" value={sort} onChange={(e) => setSort(e.target.value as SortOrder)}>
+                <option value="recentes">Mais recentes</option>
+                <option value="antigas">Mais antigas</option>
+                <option value="nome">Nome (A–Z)</option>
+              </select>
+            </label>
+          </div>
+        </div>
       </div>
 
       {flash && (
@@ -180,22 +227,7 @@ export default function DonationsPage() {
       <LoadState loaded={loaded} error={error} />
       {loaded && !error && (
         <>
-          <p className="mb-3 text-sm text-muted">
-            {filtered.length} de {donations.length} doações
-            {dueCount > 0 && (
-              <>
-                {" · "}
-                <button
-                  type="button"
-                  className="font-semibold text-amber underline-offset-2 hover:underline"
-                  onClick={() => setOnlyDue(true)}
-                >
-                  {dueCount} com mensagem pendente
-                </button>
-              </>
-            )}
-          </p>
-          <ul className="space-y-3">
+          <ul className="space-y-6">
             {filtered.map((d) => (
               <DonationCard
                 key={d.id}
@@ -231,6 +263,15 @@ export default function DonationsPage() {
             ))}
             {filtered.length === 0 && <li className="card p-6 text-center text-sm text-muted">Nenhuma doação.</li>}
           </ul>
+          {scrolled && (
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className="btn fixed bottom-5 right-5 z-30 bg-ink px-4 py-2 text-xs text-white shadow-lg hover:bg-ink-soft"
+            >
+              ↑ Voltar ao topo
+            </button>
+          )}
         </>
       )}
 
@@ -256,6 +297,27 @@ export default function DonationsPage() {
     </>
   );
 }
+
+// Selects dos filtros: largura pelo conteúdo, para o texto não ficar cortado.
+const FILTER = "field w-auto flex-[1_1_auto] py-2";
+
+// Botões do comprovante: vermelhos, com o ícone de PDF, para ficar claro que é um arquivo.
+const PDF_BTN = "btn gap-1.5 bg-natal px-3 py-1.5 text-xs text-white hover:brightness-110";
+
+/** O que dizer no aviso de mensagem pendente, conforme a situação da doação. */
+const DUE_TEXT: Record<MessageKind, string> = {
+  confirmacao: "Envie a confirmação: a pessoa ainda não recebeu a mensagem confirmando o registro da doação.",
+  lembrete: "Envie o lembrete: parte da doação chegou e a pessoa precisa saber o que ainda falta.",
+  agradecimento: "Envie o agradecimento: tudo foi recebido e a pessoa ainda não foi avisada.",
+};
+
+const Icon = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" aria-hidden className="size-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} />
+  </svg>
+);
+const SEND = "M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z";
+const DOWNLOAD = "M12 3v12m0 0-5-5m5 5 5-5M4 17v3h16v-3";
 
 function DonationCard({
   donation: d,
@@ -370,6 +432,7 @@ function DonationCard({
     }
   }
 
+  const pdfIcon = <Image src="/brand/pdf.png" alt="" width={13} height={16} unoptimized className="h-4 w-auto" />;
   const shareLabel = {
     idle: "Compartilhar comprovante",
     working: "Gerando…",
@@ -379,12 +442,19 @@ function DonationCard({
   }[share.state];
 
   return (
-    <li className={`card overflow-hidden ${voided ? "opacity-70" : ""}`}>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-5 py-4">
+    <li className={`ficha card-natal overflow-hidden ${voided ? "opacity-60" : ""}`}>
+      <div className="border-b-2 border-ink bg-cream px-5 py-4">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs font-bold text-muted">{protocolLabel(d.protocol)}</span>
-            <span className={`font-semibold ${voided ? "line-through" : ""}`}>{d.name}</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span
+              className={`select-text rounded-lg px-2.5 pt-1 pb-0.5 font-display text-2xl leading-none tracking-wide ${
+                voided ? "bg-line text-muted" : "bg-ink text-white"
+              }`}
+              title="Protocolo da doação"
+            >
+              {protocolLabel(d.protocol)}
+            </span>
+            <span className={`text-lg font-semibold ${voided ? "line-through" : ""}`}>{d.name}</span>
             {voided && <Badge tone="wine">Anulada</Badge>}
             {duplicate && <Badge tone="amber">Possível duplicado</Badge>}
           </div>
@@ -395,7 +465,7 @@ function DonationCard({
             {pixTotal > 0 && <span className="font-semibold text-wine">PIX {brl(pixTotal)}</span>}
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           {/* Abre o WhatsApp com a mensagem sugerida e registra o envio. */}
           <a
             href={whatsappLink(d.phone, waText)}
@@ -403,17 +473,20 @@ function DonationCard({
             rel="noreferrer"
             aria-disabled={!settings}
             onClick={() => !voided && onMessageSent(kind)}
-            className={`btn px-3 py-1.5 text-xs ${!settings ? "pointer-events-none opacity-50" : ""} ${
+            className={`btn gap-1.5 px-3 py-1.5 text-xs ${!settings ? "pointer-events-none opacity-50" : ""} ${
               due
                 ? "bg-[#25d366] font-bold text-ink hover:bg-[#1fbe5a]"
                 : "border border-[#25d366] text-[#128c4a] hover:bg-[#25d366]/10"
             }`}
           >
+            {due && !voided && (
+              <Image src="/brand/whatsapp-branco.png" alt="" width={16} height={16} unoptimized className="size-4" />
+            )}
             {voided ? "WhatsApp" : due ? msg.action : `Reenviar ${msg.label.toLowerCase()}`}
           </a>
           <button
             type="button"
-            className="btn-outline px-3 py-1.5 text-xs"
+            className={PDF_BTN}
             disabled={!settings || share.state === "working"}
             onClick={shareReceipt}
             title={
@@ -422,22 +495,26 @@ function DonationCard({
                 : "Envia o PDF e a mensagem pelo WhatsApp (ou outro app)"
             }
           >
+            {pdfIcon}
             {shareLabel}
+            <Icon d={SEND} />
           </button>
           <button
             type="button"
-            className="btn-outline px-3 py-1.5 text-xs"
+            className={PDF_BTN}
             disabled={!settings || download === "working"}
             onClick={downloadReceipt}
           >
+            {pdfIcon}
             {download === "working" ? "Gerando…" : download === "error" ? "Erro: tentar de novo" : "Baixar comprovante"}
+            <Icon d={DOWNLOAD} />
           </button>
           <button type="button" className="btn-outline px-3 py-1.5 text-xs" onClick={onEdit}>
-            Editar
+            Editar doação
           </button>
           {voided ? (
             <button type="button" className="btn-outline px-3 py-1.5 text-xs" onClick={onRestore}>
-              Restaurar
+              Restaurar doação
             </button>
           ) : (
             <button
@@ -445,11 +522,23 @@ function DonationCard({
               className="btn border border-wine/50 px-3 py-1.5 text-xs text-wine hover:bg-wine-soft"
               onClick={onVoid}
             >
-              Anular
+              Anular doação
             </button>
           )}
         </div>
       </div>
+
+      {/* Aviso de mensagem pendente: bem visível, para ninguém deixar de enviar. */}
+      {due && !voided && (
+        <div className="flex items-center gap-3 border-b border-l-4 border-line border-l-amber bg-amber-soft px-5 py-2.5 text-sm">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#25d366]">
+            <Image src="/brand/whatsapp-branco.png" alt="" width={16} height={16} unoptimized className="size-4" />
+          </span>
+          <p>
+            <b className="text-amber">Falta enviar mensagem no WhatsApp.</b> {DUE_TEXT[kind]}
+          </p>
+        </div>
+      )}
 
       {/* Acompanhamento: o que falta, em uma linha, e a situação da mensagem. */}
       {!voided && (
@@ -465,11 +554,9 @@ function DonationCard({
               </>
             )}
           </p>
-          {due ? (
-            <Badge tone="amber">{msg.label} pendente</Badge>
-          ) : (
+          {!due && (
             <span className="text-muted">
-              {msg.label} {msg.sent} em {sentAt && dateTime(sentAt)}
+              ✓ {msg.label} {msg.sent} em {sentAt && dateTime(sentAt)}
             </span>
           )}
         </div>
