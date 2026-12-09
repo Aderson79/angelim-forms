@@ -52,7 +52,7 @@ export default function LoginPage() {
         <form onSubmit={onSubmit} className="card-natal w-full max-w-sm space-y-4 p-8">
           <div>
             <p className="text-xs font-bold tracking-[0.25em] text-natal">ÁREA RESTRITA</p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Painel da <span className="font-script font-normal tracking-normal text-natal">equipe</span></h1>
+            <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Painel da equipe</h1>
           </div>
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold">E-mail</span>

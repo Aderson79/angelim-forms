@@ -77,26 +77,43 @@ export function Sparkle({ className }: { className: string }) {
   );
 }
 
-/** Topo do painel e do login, no estilo do Natal Solidário. */
+/** Topo do painel e do login, com a identidade do Natal Solidário 2026. */
 export function AdminTopbar({ children }: { children?: React.ReactNode }) {
   return (
     <header className="relative overflow-hidden border-b-2 border-ink bg-cream text-ink">
       <Sparkle className="absolute left-[46%] top-2 hidden h-4 w-4 text-gold md:block" />
       <Sparkle className="absolute bottom-2 left-[58%] hidden h-3 w-3 text-natal md:block" />
-      <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
+      <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2">
         <div className="flex min-w-0 items-center gap-4">
-          <LogoLink className="h-6 w-auto brightness-0 sm:h-7" />
-          <span aria-hidden className="h-8 w-px bg-ink/20 sm:h-9" />
+          <a
+            href={ANGELIM_URL}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Site da Missão Angelim (abre em nova aba)"
+            title="angelim.org"
+            className="hidden shrink-0 transition hover:opacity-75 sm:block"
+          >
+            <Image
+              src="/natal/angelim-vida-abencoada.png"
+              alt="Missão Angelim e Instituto Social Vida Abençoada"
+              width={416}
+              height={83}
+              unoptimized
+              className="h-8 w-auto"
+            />
+          </a>
+          <span aria-hidden className="hidden h-9 w-px bg-ink/20 sm:block" />
           <Link href="/admin" prefetch={false} aria-label="Painel" className="flex min-w-0 items-center gap-4">
-            <span className="relative block">
-              <span className="font-script text-2xl leading-none text-natal drop-shadow-[1px_2px_0_rgb(154_27_49/0.3)] sm:text-3xl">
-                Ceia de Natal
-              </span>
-              <span className="absolute -right-6 -top-2.5 rotate-12 rounded-sm bg-gold px-1 text-[9px] font-extrabold sm:-right-8 sm:-top-2 sm:px-1.5 sm:text-[10px] text-ink shadow-[1px_1px_0_var(--color-ink)]">
-                2026
-              </span>
-            </span>
-            <span className="ml-6 hidden -rotate-2 rounded-md border-2 border-ink bg-natal px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white shadow-[2px_2px_0_var(--color-ink)] md:inline-block">
+            <Image
+              src="/natal/logo-natal-solidario.png"
+              alt="Natal Solidário"
+              width={759}
+              height={583}
+              unoptimized
+              priority
+              className="h-12 w-auto sm:h-14"
+            />
+            <span className="hidden -rotate-2 rounded-md border-2 border-ink bg-natal px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white shadow-[2px_2px_0_var(--color-ink)] md:inline-block">
               Painel da equipe
             </span>
           </Link>

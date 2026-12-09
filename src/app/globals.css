@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Identidade visual: base da Angelim (grafite, verde) + página do Natal Solidário
+/* Identidade visual: base da Angelim (grafite, verde) + Natal Solidário 2026
    (creme, vermelho natalino, vinho, verde-floresta, dourado e botões com sombra deslocada). */
 @theme {
   --color-ink: #232325;
@@ -27,8 +27,7 @@
 
   --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-bebas), Impact, "Arial Narrow", sans-serif;
-  --font-script: var(--font-lobster), "Brush Script MT", cursive;
-  --font-hand: var(--font-gochi), "Comic Sans MS", cursive;
+  --font-round: var(--font-fredoka), ui-rounded, sans-serif;
 }
 
 :root {

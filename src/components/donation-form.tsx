@@ -113,7 +113,7 @@ export function DonationForm({ data }: { data: Promise<FormData> }) {
       {!closed && (
         <section className="space-y-4">
           <h2 className="px-1 font-extrabold tracking-tight text-2xl sm:text-3xl">
-            Escolha das <span className="font-script font-normal tracking-normal text-natal">doações</span>
+            Escolha das doações
           </h2>
           <PixNotice data={data} />
         </section>
@@ -342,7 +342,7 @@ function ClosedNotice({ notice }: { notice: "em_breve" | "encerrado" }) {
   }
   return (
     <div className="card-natal bg-white p-6 text-center">
-      <p className="font-script text-4xl text-natal">Em breve!</p>
+      <p className="font-round text-4xl text-natal">Em breve!</p>
       <p className="mt-1 text-lg font-extrabold tracking-tight">As doações ainda não foram abertas</p>
       <p className="mt-2 text-sm text-muted">
         Logo você poderá escolher os itens da ceia por aqui. Em caso de dúvidas, fale com nossos contatos acima.
@@ -537,7 +537,7 @@ function Confirmation({
         <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b-2 border-ink bg-natal-deep px-5 py-4 text-white sm:px-6 print:bg-white print:text-ink">
           <div className="min-w-0">
             <p className="text-[11px] font-bold tracking-[0.25em] text-gold print:text-natal">RESUMO DA SUA DOAÇÃO</p>
-            <h2 className="font-script text-3xl leading-tight sm:text-4xl">Obrigado, {name.split(" ")[0]}!</h2>
+            <h2 className="font-round text-3xl leading-tight sm:text-4xl">Obrigado, {name.split(" ")[0]}!</h2>
           </div>
           <p className="select-text rounded-full border-2 border-white/30 bg-white/10 px-4 py-1.5 text-sm font-bold">
             Protocolo {proto}

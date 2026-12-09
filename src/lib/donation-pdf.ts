@@ -49,7 +49,6 @@ type RGB = [number, number, number];
 const CREAM: RGB = [246, 244, 220];
 const NATAL: RGB = [207, 36, 51];
 const NATAL_DEEP: RGB = [154, 27, 49];
-const NATAL_SHADOW: RGB = [226, 170, 176];
 const FOREST: RGB = [23, 58, 31];
 const GOLD: RGB = [240, 185, 58];
 const INK: RGB = [35, 35, 37];
@@ -70,21 +69,49 @@ async function fetchBase64(src: string) {
   return btoa(bin);
 }
 
-/** Gera e baixa o comprovante da doação prometida, no visual do Natal Solidário. */
+/** Imagem com transparência já aplicada sobre o creme do PDF (o jsPDF não mistura alfa de PNG com paleta). */
+async function onCream(src: string) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = `rgb(${CREAM.join(",")})`;
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0);
+  // JPEG: o fundo já é o creme liso do PDF, e o arquivo fica leve para mandar no WhatsApp.
+  return { data: c.toDataURL("image/jpeg", 0.92), ratio: c.height / c.width };
+}
+
+/** Gera e baixa o comprovante (formulário público). */
 export async function downloadDonationPdf(d: DonationSummary) {
+  const { doc, filename } = await buildDonationPdf(d);
+  doc.save(filename);
+}
+
+/** Gera o comprovante como arquivo, para compartilhar (painel da equipe). */
+export async function donationPdfFile(d: DonationSummary) {
+  const { doc, filename } = await buildDonationPdf(d);
+  return new File([doc.output("blob")], filename, { type: "application/pdf" });
+}
+
+/** Monta o comprovante da doação prometida, no visual do Natal Solidário 2026. */
+async function buildDonationPdf(d: DonationSummary) {
   const { jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const doc = new jsPDF({ unit: "mm", format: "a4", compress: true });
   const s = d.settings;
 
-  // Fontes do site (Lobster, Montserrat, Gochi Hand), embutidas no PDF.
+  // Fonte do site (Montserrat), embutida no PDF.
   const fonts: [string, string, string][] = [
-    ["Lobster-Regular.ttf", "Lobster", "normal"],
     ["Montserrat-Regular.ttf", "Montserrat", "normal"],
     ["Montserrat-Bold.ttf", "Montserrat", "bold"],
     ["Montserrat-ExtraBold.ttf", "MontserratXB", "normal"],
-    ["GochiHand-Regular.ttf", "Gochi", "normal"],
   ];
-  const [logo, tree, ...fontData] = await Promise.all([
+  const [natal, cobrand, logo, tree, ...fontData] = await Promise.all([
+    onCream("/natal/logo-natal-solidario.png"),
+    onCream("/natal/angelim-vida-abencoada.png"),
     fetchBase64("/brand/logo-angelim-preto.png"),
     fetchBase64("/brand/arvore-branca.png"),
     ...fonts.map(([file]) => fetchBase64(`/fonts/${file}`)),
@@ -117,24 +144,6 @@ export async function downloadDonationPdf(d: DonationSummary) {
     }
     polygon(pts, color);
   };
-  // Retângulo girado (graus, sentido anti-horário) com sombra sólida deslocada.
-  const tiltedBox = (cx: number, cy: number, w: number, h: number, deg: number, fill: RGB, shadow = 1.4) => {
-    const a = (deg * Math.PI) / 180;
-    const corners = ([[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]] as const).map(
-      ([x, y]) => [cx + x * Math.cos(a) + y * Math.sin(a), cy - x * Math.sin(a) + y * Math.cos(a)] as [number, number],
-    );
-    polygon(corners.map(([x, y]) => [x + shadow, y + shadow]), INK);
-    polygon(corners, fill, INK);
-  };
-  // Texto centralizado num retângulo girado.
-  const tiltedText = (text: string, cx: number, cy: number, deg: number, sizePt: number) => {
-    const a = (deg * Math.PI) / 180;
-    const tw = doc.getTextWidth(text);
-    const base = sizePt * 0.3528 * 0.35; // desce até a linha de base
-    const x = cx - (tw / 2) * Math.cos(a) + base * Math.sin(a);
-    const y = cy + (tw / 2) * Math.sin(a) + base * Math.cos(a);
-    doc.text(text, x, y, { angle: deg });
-  };
   // Cartão branco com contorno grafite e sombra deslocada (como no site).
   const card = (x: number, y: number, w: number, h: number) => {
     doc.setFillColor(...INK).roundedRect(x + 1.4, y + 1.4, w, h, 3, 3, "F");
@@ -162,51 +171,38 @@ export async function downloadDonationPdf(d: DonationSummary) {
     return 28;
   };
 
-  // ---- topo: logo, letreiro e faixa
+  // ---- topo: co-marca, logo do Natal Solidário e data, como no site
   background();
-  doc.addImage(`data:image/png;base64,${logo}`, "PNG", M, 13, 32, 8.1);
+  doc.addImage(cobrand.data, "JPEG", M, 12, 40, 40 * cobrand.ratio);
   font("Montserrat", 7.5, NATAL, "bold");
   doc.text("CEIA DE NATAL 2026", W - M, 18.5, { align: "right", charSpace: 0.9 });
 
-  sparkle(26, 46, 5.5, GOLD);
-  sparkle(184, 36, 3.6, NATAL);
-  sparkle(180, 78, 6, GOLD);
-  sparkle(34, 82, 2.6, NATAL);
+  sparkle(30, 48, 5.5, GOLD);
+  sparkle(178, 36, 3.6, NATAL);
+  sparkle(176, 72, 6, GOLD);
+  sparkle(40, 76, 2.6, NATAL);
 
-  font("Montserrat", 7, MUTED, "bold");
-  doc.text("NATAL SOLIDÁRIO · MISSÃO ANGELIM", W / 2, 33, { align: "center", charSpace: 1.3 });
+  const logoW = 60;
+  doc.addImage(natal.data, "JPEG", W / 2 - logoW / 2, 23, logoW, logoW * natal.ratio);
 
-  font("Lobster", 46, NATAL_SHADOW);
-  const title = "Ceia de Natal";
-  doc.text(title, W / 2 + 0.9, 54 + 1.1, { align: "center" });
-  font("Lobster", 46, NATAL);
-  doc.text(title, W / 2, 54, { align: "center" });
-  const titleW = doc.getTextWidth(title);
-
-  tiltedBox(W / 2 + titleW / 2 + 2, 41.5, 15, 6.2, -12, GOLD, 0.8);
-  font("MontserratXB", 9.5, INK);
-  tiltedText("2026", W / 2 + titleW / 2 + 2, 41.5, -12, 9.5);
-
-  tiltedBox(W / 2, 64.5, 118, 11.5, 2, NATAL);
-  font("MontserratXB", 12.5, WHITE);
-  tiltedText("•  COMPROVANTE DE DOAÇÃO  •", W / 2, 64.5, 2, 12.5);
-
-  font("Gochi", 17, INK);
-  doc.text("• Lagoa do Piauí •", W / 2, 81, { align: "center" });
+  font("MontserratXB", 12, FOREST);
+  doc.text("COMPROVANTE DE DOAÇÃO", W / 2, 77.5, { align: "center", charSpace: 0.8 });
+  font("Montserrat", 8.5, FOREST, "bold");
+  doc.text("14 a 17 de dezembro  ·  Lagoa do Piauí", W / 2, 83, { align: "center" });
 
   // ---- protocolo
   font("MontserratXB", 11, WHITE);
   const proto = `Protocolo ${d.protocol}`;
   const pw = doc.getTextWidth(proto) + 12;
-  doc.setFillColor(...NATAL_DEEP).roundedRect(W / 2 - pw / 2, 86, pw, 9, 4.5, 4.5, "F");
-  doc.text(proto, W / 2, 92, { align: "center" });
+  doc.setFillColor(...NATAL_DEEP).roundedRect(W / 2 - pw / 2, 86.5, pw, 9, 4.5, 4.5, "F");
+  doc.text(proto, W / 2, 92.5, { align: "center" });
   font("Montserrat", 7.5, MUTED);
   const when = d.createdAt.toLocaleString("pt-BR", {
     timeZone: "America/Fortaleza",
     dateStyle: "short",
     timeStyle: "short",
   });
-  doc.text(`Registrado em ${when}`, W / 2, 100, { align: "center" });
+  doc.text(`Registrado em ${when}`, W / 2, 100.5, { align: "center" });
 
   // ---- doador
   let y = 106;
@@ -299,12 +295,12 @@ export async function downloadDonationPdf(d: DonationSummary) {
   for (let p = 1; p <= pages; p++) {
     doc.setPage(p);
     doc.setFillColor(...NATAL_DEEP).rect(0, 270, W, 27, "F");
-    font("Lobster", 17, WHITE);
-    doc.text("Obrigado por fazer parte da nossa ceia!", M, 283);
+    font("MontserratXB", 13, WHITE);
+    doc.text("Obrigado por fazer parte da nossa ceia!", M, 282.5);
     font("Montserrat", 7, [240, 214, 218]);
     doc.text("Missão Angelim · Igreja Batista Angelim Teresina · CNPJ 30.740.780/0001-77", M, 290);
     doc.addImage(`data:image/png;base64,${tree}`, "PNG", W - M - 15, 275.5, 15, 15);
   }
 
-  doc.save(`doacao-ceia-2026-${d.protocol.replace("#", "")}.pdf`);
+  return { doc, filename: `doacao-ceia-2026-${d.protocol.replace("#", "")}.pdf` };
 }
